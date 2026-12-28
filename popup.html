@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Google Keeper (WinPE)</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="brand">
+        <div class="logo-dot" id="logoDot">G</div>
+        <div>
+          <h1 class="title">Google Keeper <span class="badge-winpe">WinPE</span></h1>
+          <p class="subtitle">Сохранение аккаунтов при перезагрузке</p>
+        </div>
+      </div>
+      <div class="header-links">
+        <button class="icon-btn" id="btnOpenTab" title="Открыть во вкладке (удобно для импорта файла)">↗</button>
+        <button class="icon-btn" id="btnDetectAccounts" title="Проверить активные аккаунты Google">↻</button>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="main">Главная</button>
+      <button class="tab" data-tab="backup">Файл / Перенос</button>
+      <button class="tab" data-tab="settings">WinPE / Помощь</button>
+    </nav>
+
+    <div id="toast" class="toast hidden"></div>
+
+    <section id="tab-main" class="tab-panel active">
+      <div class="status-card" id="statusCard">
+        <div class="status-row">
+          <span class="status-indicator" id="statusIndicator"></span>
+          <strong id="statusTitle">Проверка сессии...</strong>
+        </div>
+        <div class="status-meta" id="statusMeta">Загрузка данных браузера</div>
+        <div class="accounts-chips" id="accountsChips"></div>
+        <div class="last-restore-note hidden" id="lastRestoreNote"></div>
+      </div>
+
+      <div class="action-grid">
+        <button id="btnSaveNow" class="btn btn-primary">
+          <span class="btn-ico">💾</span>
+          <span>Сохранить вход</span>
+        </button>
+        <button id="btnRestoreNow" class="btn btn-success">
+          <span class="btn-ico">⚡</span>
+          <span>Восстановить</span>
+        </button>
+      </div>
+
+      <div class="save-name-row">
+        <input
+          type="text"
+          id="snapshotNameInput"
+          class="input"
+          placeholder="Название снимка (необязательно, например: Основные)"
+          maxlength="48"
+        >
+      </div>
+
+      <div class="quick-links">
+        <span class="quick-label">Открыть:</span>
+        <button class="chip-link" data-url="https://www.google.com/">Google</button>
+        <button class="chip-link" data-url="https://accounts.google.com/">Аккаунты</button>
+        <button class="chip-link" data-url="https://mail.google.com/">Gmail</button>
+        <button class="chip-link" data-url="https://www.youtube.com/">YouTube</button>
+      </div>
+
+      <div class="card toggles-card">
+        <label class="toggle-row">
+          <div>
+            <div class="toggle-title">Авто-вход при запуске браузера</div>
+            <div class="toggle-desc">Сам восстановит аккаунты после перезагрузки WinPE</div>
+          </div>
+          <input type="checkbox" id="chkAutoRestore" class="switch">
+        </label>
+
+        <label class="toggle-row">
+          <div>
+            <div class="toggle-title">Авто-обновление резервной копии</div>
+            <div class="toggle-desc">Обновляет «Авто-снимок», пока вы в сети (не затирает при сбросе)</div>
+          </div>
+          <input type="checkbox" id="chkAutoBackup" class="switch">
+        </label>
+
+        <label class="toggle-row">
+          <div>
+            <div class="toggle-title">Обновлять вкладки Google после входа</div>
+            <div class="toggle-desc">Сразу применит вход на открытых вкладках Google / YouTube</div>
+          </div>
+          <input type="checkbox" id="chkReloadTabs" class="switch">
+        </label>
+      </div>
+
+      <div class="section-header">
+        <span>Сохранённые снимки</span>
+        <span class="count-pill" id="snapshotsCount">0</span>
+      </div>
+
+      <div id="snapshotsList" class="snapshots-list">
+        <div class="empty-box">Пока нет сохранённых снимков. Войдите в Google и нажмите «Сохранить вход».</div>
+      </div>
+    </section>
+
+    <section id="tab-backup" class="tab-panel">
+      <div class="card info-card">
+        <h2 class="card-title">Резервная копия в файл (.json)</h2>
+        <p class="card-text">
+          Сохраните файл на постоянный диск или флешку (например, на <code>D:\</code>).
+          Даже если профиль браузера полностью сотрут или вы пересядете в другой браузер — загрузите файл и войдите в 1 клик.
+        </p>
+        <div class="btn-row">
+          <button id="btnExportFile" class="btn btn-primary btn-sm">📥 Скачать файл (.json)</button>
+          <button id="btnCopyJson" class="btn btn-secondary btn-sm">📋 Копировать JSON</button>
+        </div>
+      </div>
+
+      <div class="card info-card">
+        <h2 class="card-title">Восстановление из файла или текста</h2>
+        <div class="btn-row">
+          <label class="btn btn-success btn-sm file-label">
+            📂 Выбрать .json файл
+            <input type="file" id="fileImportInput" accept=".json,application/json" hidden>
+          </label>
+          <label class="inline-check">
+            <input type="checkbox" id="chkImportAutoRestore" checked>
+            <span>Сразу войти после импорта</span>
+          </label>
+        </div>
+
+        <textarea
+          id="jsonPasteBox"
+          class="textarea"
+          rows="5"
+          placeholder="Или вставьте сюда скопированный JSON-текст..."
+        ></textarea>
+
+        <div class="btn-row">
+          <button id="btnImportText" class="btn btn-secondary btn-sm">⬆ Импортировать из текста</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="tab-settings" class="tab-panel">
+      <div class="card info-card">
+        <h2 class="card-title">Что сохранять?</h2>
+        <label class="radio-row">
+          <input type="radio" name="scopeMode" value="google" id="scopeGoogle">
+          <div>
+            <div class="toggle-title">Только Google и YouTube (рекомендуется)</div>
+            <div class="toggle-desc">Google Поиск, Gmail, Drive, Аккаунты, AI Studio, YouTube и все домены <code>google.*</code></div>
+          </div>
+        </label>
+        <label class="radio-row">
+          <input type="radio" name="scopeMode" value="all" id="scopeAll">
+          <div>
+            <div class="toggle-title">Все сайты (полный снимок браузера)</div>
+            <div class="toggle-desc">Сохраняет логины вообще всех сайтов, чтобы в WinPE не сбрасывались и другие аккаунты</div>
+          </div>
+        </label>
+      </div>
+
+      <div class="card info-card">
+        <h2 class="card-title">Почему в WinPE сбрасываются аккаунты и как настроить надёжно</h2>
+        <ol class="steps-list">
+          <li>Браузер шифрует cookies ключом Windows (DPAPI). При перезагрузке WinPE системный диск <code>X:\</code> пересоздаётся с новым ключом, поэтому старые cookies не читаются.</li>
+          <li>Это расширение хранит ваши сессии в незашифрованном хранилище профиля браузера и восстанавливает их при запуске.</li>
+          <li><b>Важно:</b> папка с распакованным расширением должна лежать на постоянном диске (например <code>D:\Chrome\GoogleKeeper\</code>), а не на RAM-диске <code>X:\</code>.</li>
+          <li>Вы можете добавить сразу <b>несколько Google-аккаунтов</b> в браузере (через «Добавить ещё аккаунт» в Google) — снимок сохранит их все сразу!</li>
+        </ol>
+      </div>
+
+      <div class="card danger-card">
+        <h2 class="card-title">Быстрая проверка работы</h2>
+        <p class="card-text">
+          Нажмите ниже, чтобы сымитировать сброс аккаунтов (очистит текущие cookies Google), а затем нажмите «Восстановить» или перезапустите браузер.
+        </p>
+        <button id="btnClearGoogleTest" class="btn btn-danger btn-sm">🧪 Сбросить cookies Google (тест)</button>
+      </div>
+    </section>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>
